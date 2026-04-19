@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 // ─── CONSTANTS & PALETTE ────────────────────────────────────────────────────
-const BG        = '#0A0A0F';
-const CANVAS_BG = '#0D0D1A';
-const CYAN      = '#00E5FF';
-const AMBER     = '#FFB300';
-const GREEN     = '#00FF88';
+const BG = '#F5F5FA';
+const CANVAS_BG = '#FFFFFF';
+const CYAN = '#0284C7';
+const AMBER = '#D97706';
+const GREEN = '#16A34A';
 
-const PALETTE   = ['#00FF88', '#FF6B6B', '#FFB300', '#00E5FF', '#FF88FF'];
+const PALETTE = ['#16A34A', '#DC2626', '#D97706', '#0284C7', '#9333EA'];
 
 const IMG_W = 560;
 const IMG_H = 420;
@@ -97,11 +97,11 @@ function detectPeaks(acc, threshold, suppRadius = 10) {
 
 // ─── HEATMAP COLOR MAPPING ──────────────────────────────────────────────────
 function voteColor(v) {
-  if (v === 0)       return [13,  13,  26,  255];
-  if (v <= 2)        return [26,  26,  78,  255];
-  if (v <= 4)        return [42,  42, 158,  255];
-  if (v <= 8)        return [255, 179,  0,  255];
-  return                    [255,  34,  0,  255];
+  if (v === 0) return [245, 245, 250, 255];
+  if (v <= 2) return [219, 234, 254, 255];
+  if (v <= 4) return [96, 165, 250, 255];
+  if (v <= 8) return [251, 146, 60, 255];
+  return [220, 38, 38, 255];
 }
 
 // ─── DRAW HELPERS ───────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ function drawGlowDot(ctx, cx, cy, r, color) {
   ctx.fillStyle   = CYAN;
   ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, Math.PI * 2); ctx.fill();
   ctx.globalAlpha = 1;
-  ctx.fillStyle   = '#FFFFFF';
+  ctx.fillStyle = '#0A0A3F';
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }
@@ -165,6 +165,92 @@ function drawDetectedLine(ctx, thetaDeg, rho, color, progress = 1) {
   }
 }
 
+// ─── INFO BANNER ─────────────────────────────────────────────────────────────
+function InfoBanner() {
+  const [open, setOpen] = useState(false);
+
+  const steps = [
+    {
+      n: '1', color: GREEN, title: 'Extract edges',
+      body: 'Run Canny or Sobel edge detection to get a binary image. Each white pixel is a candidate point that might lie on a line.',
+    },
+    {
+      n: '2', color: CYAN, title: 'Vote in accumulator',
+      body: 'For each edge point (x, y), sweep θ from 0°→180°, compute ρ = x·cos(θ)+y·sin(θ), and increment acc[θ][ρ] by 1.',
+    },
+    {
+      n: '3', color: AMBER, title: 'Find peaks',
+      body: 'Locate local maxima in the 2-D accumulator above the vote threshold. Each peak (θ₀, ρ₀) is a detected line.',
+    },
+    {
+      n: '4', color: '#9333EA', title: 'Back-project',
+      body: 'Convert (θ₀, ρ₀) back to image-space coordinates and draw the detected line. Multiple peaks = multiple lines.',
+    },
+  ];
+
+  return (
+    <div style={{ background: '#F0F7FF', borderBottom: '1px solid #CCDDF8', flexShrink: 0 }}>
+      {/* Always-visible strip */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, padding: '8px 20px', flexWrap: 'wrap' }}>
+        <div style={{ fontFamily: 'Georgia, serif', fontSize: 16, color: '#1A1A2E', letterSpacing: 0.5, flexShrink: 0 }}>
+          ρ = x · cos(θ) + y · sin(θ)
+        </div>
+        <div style={{ fontSize: 12, color: '#555', flex: 1, minWidth: 180 }}>
+          Every edge point maps to a <em>sinusoidal curve</em> in parameter space.
+          Where many curves intersect, a line is detected.
+        </div>
+        <button
+          onClick={() => setOpen(v => !v)}
+          style={{
+            fontSize: 11, background: 'transparent', color: CYAN,
+            border: `1px solid ${CYAN}`, borderRadius: 4,
+            padding: '3px 10px', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0,
+          }}
+        >
+          {open ? '▲ Hide steps' : '▼ How it works'}
+        </button>
+      </div>
+
+      {/* Expandable steps */}
+      {open && (
+        <div style={{ display: 'flex', gap: 10, padding: '0 20px 14px', flexWrap: 'wrap' }}>
+          {steps.map(({ n, color, title, body }) => (
+            <div
+              key={n}
+              style={{
+                flex: '1 1 170px', background: '#fff', borderRadius: 6,
+                padding: '10px 12px', border: `1px solid ${color}55`,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                <span style={{
+                  width: 20, height: 20, borderRadius: '50%', background: color, color: '#fff',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  fontSize: 11, fontWeight: 700, flexShrink: 0,
+                }}>{n}</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: '#1A1A2E' }}>{title}</span>
+              </div>
+              <p style={{ fontSize: 11, color: '#555', lineHeight: 1.5, margin: 0 }}>{body}</p>
+            </div>
+          ))}
+          {/* Complexity note */}
+          <div style={{
+            flex: '1 1 170px', background: '#FFFBEA', borderRadius: 6,
+            padding: '10px 12px', border: '1px solid #FDE68A',
+          }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#92400E', marginBottom: 6 }}>Complexity</div>
+            <p style={{ fontSize: 11, color: '#78350F', lineHeight: 1.5, margin: 0 }}>
+              <strong>O(E · Θ)</strong> where E = edge pixels, Θ = angle steps (here {180}).
+              Memory: Θ×ρ accumulator cells.
+              Tolerates noise and occlusion naturally — more edge points on a line = higher peak.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── VISUALIZER COMPONENT ────────────────────────────────────────────────────
 function Visualizer() {
   const imageCanvasRef  = useRef(null);
@@ -175,6 +261,7 @@ function Visualizer() {
   const [threshold, setThreshold]   = useState(3);
   const [showCurves, setShowCurves] = useState(true);
   const [preset, setPreset]         = useState('manual');
+  const [stats, setStats] = useState({ points: 0, lines: 0, maxVotes: 0 });
 
   // Animation state refs (avoid re-renders for RAF loops)
   const animRef         = useRef(null);   // currently animating curve info
@@ -215,13 +302,13 @@ function Visualizer() {
 
     // Draw edge points on top
     pts.forEach(({ x, y }) => {
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#1A1A2E';
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     });
 
     // "Click to place" hint
     if (clickCountRef.current < 3) {
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = '#AAA';
       ctx.font      = '11px system-ui';
       ctx.fillText('Click to place edge points', 8, IMG_H - 8);
     }
@@ -238,12 +325,12 @@ function Visualizer() {
     ctx.fillRect(0, 0, cw, ch);
 
     // Faint ρ=0 axis
-    ctx.strokeStyle = '#222'; ctx.lineWidth = 1;
+    ctx.strokeStyle = '#DDD'; ctx.lineWidth = 1;
     const zeroY = ch / 2;
     ctx.beginPath(); ctx.moveTo(0, zeroY); ctx.lineTo(cw, zeroY); ctx.stroke();
 
     // Axis labels
-    ctx.fillStyle = '#555'; ctx.font = '12px system-ui';
+    ctx.fillStyle = '#999'; ctx.font = '12px system-ui';
     ctx.fillText('θ (0° → 180°)', cw / 2 - 50, ch - 4);
     ctx.save();
     ctx.translate(12, ch / 2);
@@ -316,6 +403,8 @@ function Visualizer() {
     const thr    = thresholdRef.current;
     const peaks  = detectPeaks(acc, thr);
     prevPeaksRef.current = peaks;
+    const maxVotes = peaks.length > 0 ? Math.max(...peaks.map(p => p.votes)) : 0;
+    setStats({ points: pts.length, lines: peaks.length, maxVotes });
 
     redrawImageCanvas(pts, peaks, lineAnimsRef.current);
     redrawParamCanvas(pts, 1, -1, peaks, pulseAnimsRef.current);
@@ -507,12 +596,16 @@ function Visualizer() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '12px 20px' }}>
+      <InfoBanner />
       {/* Two main panels */}
       <div style={{ display: 'flex', gap: 0, alignItems: 'stretch' }}>
         {/* Left: Image Space */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 14, color: '#888' }}>Image Space</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <div>
+              <div style={{ fontSize: 14, color: '#555', fontWeight: 600 }}>Image Space</div>
+              <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>Click to place edge points · each point votes for every line passing through it</div>
+            </div>
             <button
               onClick={clearAll}
               style={{
@@ -528,47 +621,90 @@ function Visualizer() {
             width={IMG_W}
             height={IMG_H}
             onClick={handleImageClick}
-            style={{ background: CANVAS_BG, cursor: 'crosshair', display: 'block', borderRadius: 4 }}
+            style={{ background: CANVAS_BG, cursor: 'crosshair', display: 'block', borderRadius: 4, border: '1px solid #DDD' }}
           />
         </div>
 
         {/* Divider */}
-        <div style={{ width: 1, background: '#333', margin: '0 16px' }} />
+        <div style={{ width: 1, background: '#CCC', margin: '0 16px' }} />
 
         {/* Right: Parameter Space */}
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 14, color: '#888' }}>Parameter Space (ρ, θ)</span>
+          <div>
+            <div style={{ fontSize: 14, color: '#555', fontWeight: 600 }}>Parameter Space (ρ, θ)</div>
+            <div style={{ fontSize: 11, color: '#999', marginTop: 2 }}>Each point → one sinusoidal curve · curve intersections = line detections</div>
+          </div>
           <canvas
             ref={paramCanvasRef}
             width={IMG_W}
             height={IMG_H}
-            style={{ background: CANVAS_BG, display: 'block', borderRadius: 4 }}
+            style={{ background: CANVAS_BG, display: 'block', borderRadius: 4, border: '1px solid #DDD' }}
           />
         </div>
       </div>
 
       {/* Accumulator strip */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <span style={{ fontSize: 12, color: '#555' }}>
-          Accumulator array — vote density. Peaks = detected lines.
-        </span>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 6 }}>
+          <span style={{ fontSize: 12, color: '#888' }}>
+            <strong style={{ color: '#666' }}>Accumulator array (θ × ρ)</strong> — each cell counts how many edge points voted for that (θ, ρ) line.
+            Brighter = more votes. <span style={{ color: CYAN }}>Peaks = detected lines.</span>
+          </span>
+          {/* Heatmap legend */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 10, color: '#888', flexShrink: 0 }}>
+            <span>Votes:</span>
+            {[['#F5F5FA', '0'], ['#DBEDFE', '1–2'], ['#60A5FA', '3–4'], ['#FB923C', '5–8'], ['#DC2626', '9+']].map(([bg, label]) => (
+              <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+                <span style={{ width: 12, height: 12, borderRadius: 2, background: bg, border: '1px solid #DDD', display: 'inline-block', flexShrink: 0 }} />
+                {label}
+              </span>
+            ))}
+          </div>
+        </div>
         <canvas
           ref={heatCanvasRef}
           width={IMG_W * 2 + 33}
           height={80}
-          style={{ background: CANVAS_BG, display: 'block', borderRadius: 4, width: '100%' }}
+          style={{ background: CANVAS_BG, display: 'block', borderRadius: 4, width: '100%', border: '1px solid #DDD' }}
         />
+      </div>
+
+      {/* Live stats */}
+      <div style={{
+        display: 'flex', gap: 0, alignItems: 'stretch',
+        background: '#EAEAF2', borderRadius: 8, overflow: 'hidden',
+        flexWrap: 'wrap',
+      }}>
+        {[
+          { label: 'Points placed', value: stats.points, color: '#1A1A2E' },
+          { label: 'Lines detected', value: stats.lines, color: CYAN },
+          { label: 'Highest peak', value: stats.maxVotes > 0 ? `${stats.maxVotes} votes` : '—', color: AMBER },
+        ].map(({ label, value, color }, i, arr) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'stretch' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, padding: '10px 24px' }}>
+              <span style={{ fontSize: 10, color: '#888', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{label}</span>
+              <span style={{ fontSize: 22, fontWeight: 700, color, lineHeight: 1 }}>{value}</span>
+            </div>
+            {i < arr.length - 1 && <div style={{ width: 1, background: '#CCC', margin: '8px 0' }} />}
+          </div>
+        ))}
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', padding: '10px 20px', marginLeft: 'auto' }}>
+          <span style={{ fontSize: 11, color: '#777', lineHeight: 1.7 }}>
+            Accumulator: <strong style={{ color: '#555' }}>{ACC_THETA} × {ACC_RHO}</strong> cells
+            &nbsp;·&nbsp; θ ∈ [0°, 180°] &nbsp;·&nbsp; ρ ∈ [−{Math.round(DIAG)}px, +{Math.round(DIAG)}px]
+          </span>
+        </div>
       </div>
 
       {/* Controls row */}
       <div style={{
         display: 'flex', gap: 32, alignItems: 'center',
-        background: '#111118', borderRadius: 8, padding: '12px 20px',
+        background: '#EAEAF2', borderRadius: 8, padding: '12px 20px',
         flexWrap: 'wrap',
       }}>
         {/* 1. Vote threshold */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, color: '#888' }}>Vote threshold</span>
+          <span style={{ fontSize: 12, color: '#666' }}>Vote threshold</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input
               type="range" min={1} max={15} value={threshold}
@@ -581,12 +717,12 @@ function Visualizer() {
 
         {/* 2. Point preset */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, color: '#888' }}>Point preset</span>
+          <span style={{ fontSize: 12, color: '#666' }}>Point preset</span>
           <select
             value={preset}
             onChange={handlePresetChange}
             style={{
-              background: '#1A1A2E', color: '#fff', border: '1px solid #333',
+              background: '#F0F0F8', color: '#1A1A2E', border: '1px solid #CCC',
               borderRadius: 4, padding: '4px 8px', fontSize: 13, cursor: 'pointer',
             }}
           >
@@ -599,7 +735,7 @@ function Visualizer() {
 
         {/* 3. Show/hide curves */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, color: '#888' }}>Parameter curves</span>
+          <span style={{ fontSize: 12, color: '#666' }}>Parameter curves</span>
           <button
             onClick={toggleCurves}
             style={{
@@ -615,7 +751,7 @@ function Visualizer() {
 
         {/* 4. Animate random point */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, color: '#888' }}>Live demo</span>
+          <span style={{ fontSize: 12, color: '#666' }}>Live demo</span>
           <button
             onClick={addRandomPoint}
             style={{
@@ -628,8 +764,8 @@ function Visualizer() {
           </button>
         </div>
 
-        <div style={{ marginLeft: 'auto', fontSize: 11, color: '#444' }}>
-          Press <kbd style={{ color: '#666', border: '1px solid #333', borderRadius: 3, padding: '1px 4px' }}>C</kbd> to clear
+        <div style={{ marginLeft: 'auto', fontSize: 11, color: '#888' }}>
+          Press <kbd style={{ color: '#666', border: '1px solid #CCC', borderRadius: 3, padding: '1px 4px' }}>C</kbd> to clear
         </div>
       </div>
     </div>
@@ -695,6 +831,136 @@ function drawRoadScene(ctx, w, h) {
   }
 }
 
+// ─── HOUGH LINE DETECTION (for real images) ──────────────────────────────────
+function detectLinesFromEdges(edgeCanvas, maxLines = 4, voteThreshold = 10) {
+  const w = edgeCanvas.width, h = edgeCanvas.height;
+  const ctx = edgeCanvas.getContext('2d');
+  const imgData = ctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+
+  // ── Region of Interest ────────────────────────────────────────────────────
+  // Skip the sky (top 48%) and the car hood (bottom 15%).
+  // Only the road surface with lane markings lies between these bounds.
+  const roiTopY = Math.floor(h * 0.70);
+  const roiBottomY = Math.floor(h * 0.85);
+
+  // ── Angle filter: only accept lane-like angles ────────────────────────────
+  // Lane markings in a forward-facing camera have normals in ~20–160°.
+  const THETA_MIN = 20;
+  const THETA_MAX = 160;
+
+  const diag = Math.sqrt(w * w + h * h);
+  const thetaSteps = 180;
+  const rhoSteps = Math.ceil(diag);
+  const acc = new Uint16Array(thetaSteps * rhoSteps);
+
+  // Precompute trig
+  const cos = new Float32Array(thetaSteps);
+  const sin = new Float32Array(thetaSteps);
+  for (let t = 0; t < thetaSteps; t++) {
+    const rad = (t * Math.PI) / thetaSteps;
+    cos[t] = Math.cos(rad);
+    sin[t] = Math.sin(rad);
+  }
+
+  // Vote — restricted to ROI band and allowed angle range
+  for (let y = roiTopY; y < roiBottomY; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i] > 128) {
+        for (let t = THETA_MIN; t <= THETA_MAX; t++) {
+          const rho = x * cos[t] + y * sin[t];
+          const rIdx = Math.round((rho + diag / 2) / diag * (rhoSteps - 1));
+          if (rIdx >= 0 && rIdx < rhoSteps) {
+            acc[t * rhoSteps + rIdx]++;
+          }
+        }
+      }
+    }
+  }
+
+  // Find peaks with non-maximum suppression (larger radius for cleaner results)
+  const NMS = 12;
+  const peaks = [];
+  for (let t = THETA_MIN; t <= THETA_MAX; t++) {
+    for (let r = 0; r < rhoSteps; r++) {
+      const v = acc[t * rhoSteps + r];
+      if (v < voteThreshold) continue;
+
+      let isMax = true;
+      outer: for (let dt = -NMS; dt <= NMS; dt++) {
+        for (let dr = -NMS; dr <= NMS; dr++) {
+          const nt = t + dt, nr = r + dr;
+          if (nt >= 0 && nt < thetaSteps && nr >= 0 && nr < rhoSteps) {
+            if (acc[nt * rhoSteps + nr] > v) { isMax = false; break outer; }
+          }
+        }
+      }
+      if (isMax) peaks.push({ t, r, v });
+    }
+  }
+
+  // Sort by votes descending, keep top N
+  peaks.sort((a, b) => b.v - a.v);
+  peaks.splice(maxLines);
+
+  // Convert to theta (degrees) and rho
+  return peaks.map(p => ({
+    theta: (p.t / thetaSteps) * 180,
+    rho: (p.r / (rhoSteps - 1)) * diag - diag / 2,
+    votes: p.v,
+  }));
+}
+
+// Helper: draw a line from (theta, rho) across canvas
+function drawHoughLine(ctx, theta, rho, w, h, color, width = 2) {
+  const rad = (theta * Math.PI) / 180;
+  const cosT = Math.cos(rad), sinT = Math.sin(rad);
+  const EPS = 1e-6;
+
+  // Intersect the Hough line with all 4 canvas edges, collect in-bounds hits
+  const pts = [];
+  if (Math.abs(sinT) > EPS) {
+    const y = rho / sinT;                        // x = 0
+    if (y >= 0 && y <= h) pts.push([0, y]);
+    const y2 = (rho - w * cosT) / sinT;          // x = w
+    if (y2 >= 0 && y2 <= h) pts.push([w, y2]);
+  }
+  if (Math.abs(cosT) > EPS) {
+    const x = rho / cosT;                        // y = 0
+    if (x >= 0 && x <= w) pts.push([x, 0]);
+    const x2 = (rho - h * sinT) / cosT;          // y = h
+    if (x2 >= 0 && x2 <= w) pts.push([x2, h]);
+  }
+
+  // Deduplicate and grab first two distinct points
+  const unique = [];
+  for (const p of pts) {
+    if (!unique.some(q => Math.abs(q[0] - p[0]) < 1 && Math.abs(q[1] - p[1]) < 1))
+      unique.push(p);
+    if (unique.length >= 2) break;
+  }
+
+  if (unique.length < 2) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width + 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(unique[0][0], unique[0][1]);
+  ctx.lineTo(unique[1][0], unique[1][1]);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(unique[0][0], unique[0][1]);
+  ctx.lineTo(unique[1][0], unique[1][1]);
+  ctx.stroke();
+  ctx.restore();
+}
+
 // ─── SOBEL EDGE DETECTION (approximate Canny) ────────────────────────────────
 function applySobelEdges(srcCanvas, dstCanvas) {
   const sw = srcCanvas.width, sh = srcCanvas.height;
@@ -711,7 +977,7 @@ function applySobelEdges(srcCanvas, dstCanvas) {
     gray[i] = 0.299 * data[i*4] + 0.587 * data[i*4+1] + 0.114 * data[i*4+2];
   }
 
-  const threshold = 18;
+  const threshold = 30;
   for (let y = 1; y < sh - 1; y++) {
     for (let x = 1; x < sw - 1; x++) {
       const idx = y * sw + x;
@@ -745,17 +1011,59 @@ function Demo() {
   const [demoThreshold, setDemoThreshold] = useState(15);
   const [showCircle, setShowCircle]       = useState(false);
   const [edgeAlpha, setEdgeAlpha]         = useState(0);
+  const [roadImage, setRoadImage] = useState(null);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [detectedLines, setDetectedLines] = useState([]);
+
+  // ── Load road image from public folder ─────────────────────────────────────
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => {
+      setRoadImage(img);
+      setImageLoaded(true);
+    };
+    img.onerror = () => {
+      console.warn('Road image not found at /assets/road.jpg, using synthetic fallback');
+      setImageLoaded(true);
+    };
+    img.src = '/assets/road.jpg';
+  }, []);
 
   // ── Draw original road scene ───────────────────────────────────────────────
   useEffect(() => {
     const canvas = origCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    drawRoadScene(ctx, DEMO_W, DEMO_H);
-  }, []);
+
+    if (roadImage) {
+      // Scale image to fit canvas while maintaining aspect ratio
+      const imgRatio = roadImage.width / roadImage.height;
+      const canvasRatio = DEMO_W / DEMO_H;
+      let drawW, drawH, offsetX = 0, offsetY = 0;
+
+      if (imgRatio > canvasRatio) {
+        drawH = DEMO_H;
+        drawW = drawH * imgRatio;
+        offsetX = (DEMO_W - drawW) / 2;
+      } else {
+        drawW = DEMO_W;
+        drawH = drawW / imgRatio;
+        offsetY = (DEMO_H - drawH) / 2;
+      }
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, DEMO_W, DEMO_H);
+      ctx.drawImage(roadImage, offsetX, offsetY, drawW, drawH);
+    } else if (imageLoaded) {
+    // Fallback to synthetic road if image failed to load
+      drawRoadScene(ctx, DEMO_W, DEMO_H);
+    }
+  }, [roadImage, imageLoaded]);
 
   // ── Compute and animate edges ──────────────────────────────────────────────
   useEffect(() => {
+    if (!imageLoaded) return;
+
     const origCanvas = origCanvasRef.current;
     const edgeCanvas = edgeCanvasRef.current;
     if (!origCanvas || !edgeCanvas) return;
@@ -763,10 +1071,53 @@ function Demo() {
     // Render road to offscreen first (same size)
     const off = document.createElement('canvas');
     off.width = DEMO_W; off.height = DEMO_H;
-    drawRoadScene(off.getContext('2d'), DEMO_W, DEMO_H);
+    const offCtx = off.getContext('2d');
+
+    if (roadImage) {
+      // Draw image with same scaling as original canvas
+      const imgRatio = roadImage.width / roadImage.height;
+      const canvasRatio = DEMO_W / DEMO_H;
+      let drawW, drawH, offsetX = 0, offsetY = 0;
+
+      if (imgRatio > canvasRatio) {
+        drawH = DEMO_H;
+        drawW = drawH * imgRatio;
+        offsetX = (DEMO_W - drawW) / 2;
+      } else {
+        drawW = DEMO_W;
+        drawH = drawW / imgRatio;
+        offsetY = (DEMO_H - drawH) / 2;
+      }
+
+      offCtx.fillStyle = '#000';
+      offCtx.fillRect(0, 0, DEMO_W, DEMO_H);
+      offCtx.drawImage(roadImage, offsetX, offsetY, drawW, drawH);
+    } else {
+      drawRoadScene(offCtx, DEMO_W, DEMO_H);
+    }
 
     // Apply Sobel
     applySobelEdges(off, edgeCanvas);
+
+    // Detect lines BEFORE drawing any overlay (otherwise the ROI line itself gets voted on)
+    const lines = detectLinesFromEdges(edgeCanvas, 4, 6);
+    setDetectedLines(lines);
+
+    // NOW draw the ROI indicator on the edge canvas (purely visual)
+    const eCtx = edgeCanvas.getContext('2d');
+    const roiTopY = Math.floor(DEMO_H * 0.30);
+    const roiBottomY = Math.floor(DEMO_H * 0.85);
+    eCtx.save();
+    eCtx.fillStyle = 'rgba(0,0,0,0.6)';
+    eCtx.fillRect(0, 0, DEMO_W, roiTopY);               // mask sky
+    eCtx.fillRect(0, roiBottomY, DEMO_W, DEMO_H);       // mask car hood
+    eCtx.strokeStyle = CYAN;
+    eCtx.lineWidth = 1;
+    eCtx.setLineDash([6, 4]);
+    eCtx.beginPath(); eCtx.moveTo(0, roiTopY); eCtx.lineTo(DEMO_W, roiTopY); eCtx.stroke();
+    eCtx.beginPath(); eCtx.moveTo(0, roiBottomY); eCtx.lineTo(DEMO_W, roiBottomY); eCtx.stroke();
+    eCtx.setLineDash([]);
+    eCtx.restore();
 
     // Animate edge flicker-in
     const startTime = performance.now();
@@ -777,50 +1128,82 @@ function Demo() {
       if (t < 1) requestAnimationFrame(step);
     }
     requestAnimationFrame(step);
-  }, []);
+  }, [imageLoaded, roadImage]);
 
   // ── Draw detected lines (threshold-sensitive) ──────────────────────────────
   useEffect(() => {
+    if (!imageLoaded) return;
+
     const canvas = detCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
 
     // Base road scene
     ctx.clearRect(0, 0, DEMO_W, DEMO_H);
-    drawRoadScene(ctx, DEMO_W, DEMO_H);
 
-    const vx = DEMO_W / 2, vy = DEMO_H * 0.38;
+    if (roadImage) {
+      // Draw image with same scaling as original canvas
+      const imgRatio = roadImage.width / roadImage.height;
+      const canvasRatio = DEMO_W / DEMO_H;
+      let drawW, drawH, offsetX = 0, offsetY = 0;
 
-    // Noise lines only at low threshold (≤ 10) — appear as false positives
-    if (demoThreshold <= 10) {
-      ctx.save(); ctx.globalAlpha = 0.5;
-      drawGlowLine(ctx, 40,           DEMO_H, vx - 60,  vy + 20, '#888888', 2);
-      drawGlowLine(ctx, DEMO_W - 40,  DEMO_H, vx + 60,  vy + 20, '#888888', 2);
-      drawGlowLine(ctx, DEMO_W * 0.3, DEMO_H, vx + 10,  vy + 40, '#666666', 1);
-      ctx.restore();
-    }
-    // Center line visible when threshold is not too high (≤ 18)
-    if (demoThreshold <= 18) {
-      drawGlowLine(ctx, vx, DEMO_H, vx, vy, AMBER, 3);
-    }
-    // Left + right lane lines visible when threshold ≤ 25
-    if (demoThreshold <= 25) {
-      drawGlowLine(ctx, 0,      DEMO_H, vx - 20, vy, GREEN, 3);
-      drawGlowLine(ctx, DEMO_W, DEMO_H, vx + 20, vy, GREEN, 3);
+      if (imgRatio > canvasRatio) {
+        drawH = DEMO_H;
+        drawW = drawH * imgRatio;
+        offsetX = (DEMO_W - drawW) / 2;
+      } else {
+        drawW = DEMO_W;
+        drawH = drawW / imgRatio;
+        offsetY = (DEMO_H - drawH) / 2;
+      }
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, DEMO_W, DEMO_H);
+      ctx.drawImage(roadImage, offsetX, offsetY, drawW, drawH);
     } else {
-      // Very high threshold: only the single strongest (left) survives
-      drawGlowLine(ctx, 0, DEMO_H, vx - 20, vy, GREEN, 3);
+      drawRoadScene(ctx, DEMO_W, DEMO_H);
     }
 
-  }, [demoThreshold]);
+    // Draw detected lines filtered by vote threshold
+    const colors = [GREEN, AMBER, CYAN, '#FF88FF'];
+    detectedLines.forEach((line, idx) => {
+      if (line.votes >= demoThreshold) {
+        const color = colors[idx % colors.length];
+        drawHoughLine(ctx, line.theta, line.rho, DEMO_W, DEMO_H, color, 2.5);
+      }
+    });
+
+  }, [demoThreshold, imageLoaded, roadImage, detectedLines]);
 
   // ── Circle panel ──────────────────────────────────────────────────────────
   useEffect(() => {
     const canvas = circleCanvasRef.current;
-    if (!canvas || !showCircle) return;
+    if (!canvas || !showCircle || !imageLoaded) return;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, DEMO_W, DEMO_H);
-    drawRoadScene(ctx, DEMO_W, DEMO_H);
+
+    if (roadImage) {
+      // Draw image with same scaling as original canvas
+      const imgRatio = roadImage.width / roadImage.height;
+      const canvasRatio = DEMO_W / DEMO_H;
+      let drawW, drawH, offsetX = 0, offsetY = 0;
+
+      if (imgRatio > canvasRatio) {
+        drawH = DEMO_H;
+        drawW = drawH * imgRatio;
+        offsetX = (DEMO_W - drawW) / 2;
+      } else {
+        drawW = DEMO_W;
+        drawH = drawW / imgRatio;
+        offsetY = (DEMO_H - drawH) / 2;
+      }
+
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, DEMO_W, DEMO_H);
+      ctx.drawImage(roadImage, offsetX, offsetY, drawW, drawH);
+    } else {
+      drawRoadScene(ctx, DEMO_W, DEMO_H);
+    }
 
     // Draw a wheel circle on the road
     ctx.save();
@@ -839,15 +1222,19 @@ function Demo() {
     ctx.beginPath(); ctx.arc(DEMO_W * 0.22, DEMO_H * 0.82, 45, 0, Math.PI * 2); ctx.stroke();
     // Radius annotation
     ctx.fillStyle = CYAN; ctx.font = 'bold 13px system-ui';
-    ctx.fillText('r = 45px', DEMO_W * 0.22 + 48, DEMO_H * 0.82 - 10);
+    ctx.fillText('r = 45px', DEMO_W * 0.22 + 70, DEMO_H * 0.82 - 10);
     // Center dot
     ctx.fillStyle = CYAN;
     ctx.beginPath(); ctx.arc(DEMO_W * 0.22, DEMO_H * 0.82, 4, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
-  }, [showCircle]);
+  }, [showCircle, imageLoaded, roadImage]);
 
   const panelStyle = {
-    display: 'flex', flexDirection: 'column', gap: 8, flex: 1,
+    display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 0,
+  };
+
+  const canvasStyle = {
+    background: '#F8F8FC', borderRadius: 4, display: 'block', width: '100%', height: 'auto', border: '1px solid #DDD',
   };
 
   return (
@@ -855,40 +1242,31 @@ function Demo() {
       <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start' }}>
         {/* Panel 1: Original */}
         <div style={panelStyle}>
-          <span style={{ fontSize: 14, color: '#888' }}>Original image</span>
+          <span style={{ fontSize: 14, color: '#555' }}>Original image</span>
           <canvas ref={origCanvasRef} width={DEMO_W} height={DEMO_H}
-            style={{ background: '#000', borderRadius: 4, display: 'block' }} />
+            style={canvasStyle} />
         </div>
 
         {/* Panel 2: Edge detection */}
         <div style={panelStyle}>
-          <span style={{ fontSize: 14, color: '#888' }}>After edge detection</span>
-          <div style={{ position: 'relative', width: DEMO_W, height: DEMO_H }}>
-            {/* Black base */}
-            <div style={{
-              position: 'absolute', inset: 0, background: '#000', borderRadius: 4,
-            }} />
-            <canvas ref={edgeCanvasRef} width={DEMO_W} height={DEMO_H}
-              style={{
-                position: 'absolute', inset: 0, display: 'block', borderRadius: 4,
-                opacity: edgeAlpha,
-              }} />
-          </div>
+          <span style={{ fontSize: 14, color: '#555' }}>After edge detection</span>
+          <canvas ref={edgeCanvasRef} width={DEMO_W} height={DEMO_H}
+            style={{ ...canvasStyle, opacity: edgeAlpha }} />
         </div>
 
         {/* Panel 3: Detected lines */}
         <div style={panelStyle}>
-          <span style={{ fontSize: 14, color: '#888' }}>Hough lines detected</span>
+          <span style={{ fontSize: 14, color: '#555' }}>Hough lines detected</span>
           <canvas ref={detCanvasRef} width={DEMO_W} height={DEMO_H}
-            style={{ background: '#000', borderRadius: 4, display: 'block' }} />
+            style={canvasStyle} />
         </div>
 
         {/* Panel 4 (optional): Circle detection */}
         {showCircle && (
           <div style={panelStyle}>
-            <span style={{ fontSize: 14, color: '#888' }}>Hough circles detected</span>
+            <span style={{ fontSize: 14, color: '#555' }}>Hough circles detected</span>
             <canvas ref={circleCanvasRef} width={DEMO_W} height={DEMO_H}
-              style={{ background: '#000', borderRadius: 4, display: 'block' }} />
+              style={canvasStyle} />
           </div>
         )}
       </div>
@@ -896,11 +1274,11 @@ function Demo() {
       {/* Demo controls */}
       <div style={{
         display: 'flex', gap: 32, alignItems: 'center',
-        background: '#111118', borderRadius: 8, padding: '12px 20px', flexWrap: 'wrap',
+        background: '#EAEAF2', borderRadius: 8, padding: '12px 20px', flexWrap: 'wrap',
       }}>
         {/* Threshold slider */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span style={{ fontSize: 12, color: '#888' }}>Min votes to detect a line</span>
+          <span style={{ fontSize: 12, color: '#666' }}>Min votes to detect a line</span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <input
               type="range" min={5} max={30} value={demoThreshold}
@@ -909,7 +1287,7 @@ function Demo() {
             />
             <span style={{ fontSize: 14, color: CYAN, minWidth: 30 }}>{demoThreshold}</span>
           </div>
-          <div style={{ display: 'flex', gap: 12, fontSize: 11, color: '#555' }}>
+          <div style={{ display: 'flex', gap: 12, fontSize: 11, color: '#888' }}>
             <span>Low → more lines (noise)</span>
             <span>High → only strong lines</span>
           </div>
@@ -930,9 +1308,9 @@ function Demo() {
 
         {showCircle && (
           <div style={{
-            background: '#0D1A1A', border: `1px solid ${CYAN}33`,
+            background: '#EFF8FF', border: `1px solid ${CYAN}55`,
             borderRadius: 6, padding: '8px 14px',
-            fontSize: 13, color: '#aaa',
+            fontSize: 13, color: '#555',
           }}>
             Same principle, 3D accumulator: <span style={{ color: CYAN }}>(a, b, r)</span>
           </div>
@@ -940,7 +1318,7 @@ function Demo() {
       </div>
 
       {/* Annotation */}
-      <p style={{ fontSize: 14, color: '#888', textAlign: 'center', padding: '4px 0' }}>
+      <p style={{ fontSize: 14, color: '#666', textAlign: 'center', padding: '4px 0' }}>
         This is what runs on every lane-keeping system before 2020.
         The same idea, scaled to 30fps.
       </p>
@@ -959,7 +1337,7 @@ function TopBar({ mode, setMode }) {
     border: 'none',
     cursor: 'pointer',
     background: active ? CYAN : 'transparent',
-    color: active ? '#000' : '#666',
+    color: active ? '#fff' : '#888',
     transition: 'all 0.15s',
   });
 
@@ -974,19 +1352,19 @@ function TopBar({ mode, setMode }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'center',
-      background: '#0D0D1A',
-      borderBottom: '1px solid #1A1A2E',
+      background: '#E8E8F0',
+      borderBottom: '1px solid #CCC',
       padding: '8px 16px',
       height: 48,
       flexShrink: 0,
     }}>
       {/* App title */}
-      <span style={{ fontSize: 11, color: '#444', minWidth: 120 }}>Hough Transform</span>
+      <span style={{ fontSize: 11, color: '#888', minWidth: 120 }}>Hough Transform</span>
 
       {/* Mode toggle — centered */}
       <div style={{
         display: 'flex', gap: 4,
-        background: '#111118', borderRadius: 8, padding: 4,
+        background: '#D8D8E8', borderRadius: 8, padding: 4,
         margin: '0 auto',
       }}>
         <button style={btnStyle(mode === 'visualizer')} onClick={() => setMode('visualizer')}>
@@ -1002,7 +1380,7 @@ function TopBar({ mode, setMode }) {
         onClick={toggleFullscreen}
         style={{
           fontSize: 11, background: 'transparent', color: '#666',
-          border: '1px solid #333', borderRadius: 4,
+          border: '1px solid #CCC', borderRadius: 4,
           padding: '4px 10px', cursor: 'pointer', minWidth: 80,
         }}
       >
@@ -1032,7 +1410,7 @@ export default function App() {
       background: BG,
       display: 'flex', flexDirection: 'column',
       fontFamily: "system-ui, 'Inter', sans-serif",
-      color: '#fff',
+      color: '#1A1A2E',
       overflow: 'hidden',
     }}>
       <TopBar mode={mode} setMode={setMode} />
